@@ -1,0 +1,62 @@
+name: publish
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - package.json
+      - .github/workflows/publish.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run --bail 1
+      - run: pnpm run test:device
+      - run: pnpm run build
+      - name: Skip if this version is already on npm
+        id: published
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if npm view "@profullstack/auth-system@$VERSION" version >/dev/null 2>&1; then
+            echo "already=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish
+        if: steps.published.outputs.already == 'false'
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Confirm registry publication
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          for _ in $(seq 1 36); do
+            if [ "$(npm view "@profullstack/auth-system@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+              echo "@profullstack/auth-system@$VERSION is on the registry"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Registry does not report @profullstack/auth-system@$VERSION"
+          exit 1
