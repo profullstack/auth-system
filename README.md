@@ -465,3 +465,34 @@ It includes a browser-friendly wrapper around the auth-system module with localS
 ## License
 
 MIT
+### Device authorization (RFC 8628)
+
+For headless agents and SSH sessions, a provider that supports device
+authorization (such as CoinPay) can use the shared CLI helper. Register the
+public client for the device grant first. Use only identity scopes when
+signing in; the provider still requires interactive user approval.
+
+```js
+import { createTokenStore, deviceLogin } from '@profullstack/auth-system/cli';
+
+const issuer = 'https://coinpayportal.com';
+await deviceLogin({
+  issuer,
+  clientId: 'your-registered-public-client',
+  scope: 'openid profile email',
+  deviceAuthorizationEndpoint: issuer + '/api/oauth/device_authorization',
+  tokenEndpoint: issuer + '/api/oauth/token',
+  revocationEndpoint: issuer + '/api/oauth/revoke',
+  store: createTokenStore('your-app'),
+  prompt: ({ verificationUri, userCode }) => {
+    console.error('Open', verificationUri, 'and enter', userCode);
+  },
+});
+```
+
+The helper respects the provider's polling interval and slowdown, refuses
+untrusted endpoints, and does not persist a denied, expired or canceled
+grant. The returned provider token is **not** an application session; each
+application must verify the issuer, client audience and subject, bind the
+subject to its existing account, and issue its own scoped credential. Do not
+reuse a different application's client ID or silently link by email.
