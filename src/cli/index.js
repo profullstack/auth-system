@@ -222,3 +222,6 @@ export async function logout({ store, fetch: fetchImpl = fetch } = {}) {
   await store.clear();
   return Boolean(t);
 }
+
+// Device grants are optional extensions, used when the issuer supports RFC 8628.
+export { deviceLogin, DEVICE_GRANT } from './device.js';

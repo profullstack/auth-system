@@ -23,7 +23,8 @@
     "build": "mkdir -p dist && cp -r src/* dist/",
     "test": "pnpm install && vitest run --bail 1",
     "prepublishOnly": "npm run build",
-    "prepare": "husky install || true"
+    "prepare": "husky install || true",
+    "test:device": "node --test test/device-login.node.mjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.49.4",
